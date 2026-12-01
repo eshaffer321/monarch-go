@@ -32,6 +32,13 @@ query GetTransactionDetails($id: UUID!, $redirectPosted: Boolean) {
       color
       __typename
     }
+    ownedByUser {
+      id
+      name
+      displayName
+      email
+      __typename
+    }
     splitTransactions {
       id
       amount
@@ -44,6 +51,13 @@ query GetTransactionDetails($id: UUID!, $redirectPosted: Boolean) {
       category {
         id
         name
+        __typename
+      }
+      ownedByUser {
+        id
+        name
+        displayName
+        email
         __typename
       }
       __typename

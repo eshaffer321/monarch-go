@@ -952,3 +952,112 @@ func TestTransactionService_Update_AmountOnly(t *testing.T) {
 	assert.Equal(t, "Multi-delivery order (3 charges: $6.56, $14.39, $106.95)", transaction.Notes)
 	mockTransport.AssertExpectations(t)
 }
+
+func TestTransactionService_OwnerSupport(t *testing.T) {
+	t.Run("Update omits ownerUserId when nil", func(t *testing.T) {
+		mockTransport := new(MockTransport)
+		client := &Client{
+			transport:   mockTransport,
+			queryLoader: graphql.NewQueryLoader(),
+			options:     &ClientOptions{},
+			baseURL:     "https://api.test.com",
+		}
+		service := newTransactionService(client)
+
+		mockTransport.On("Execute", mock.Anything, mock.AnythingOfType("string"),
+			mock.MatchedBy(func(vars map[string]interface{}) bool {
+				input := vars["input"].(map[string]interface{})
+				_, hasOwner := input["ownerUserId"]
+				return !hasOwner && input["notes"] == "keep owner"
+			}), mock.Anything,
+		).Return(`{"updateTransaction":{"transaction":{"id":"txn-1"},"errors":[]}}`, nil)
+
+		notes := "keep owner"
+		_, err := service.Update(context.Background(), "txn-1", &UpdateTransactionParams{Notes: &notes})
+		require.NoError(t, err)
+		mockTransport.AssertExpectations(t)
+	})
+
+	t.Run("Update sends user ID and unmarshals ownedByUser", func(t *testing.T) {
+		mockTransport := new(MockTransport)
+		client := &Client{
+			transport:   mockTransport,
+			queryLoader: graphql.NewQueryLoader(),
+			options:     &ClientOptions{},
+			baseURL:     "https://api.test.com",
+		}
+		service := newTransactionService(client)
+
+		mockTransport.On("Execute", mock.Anything, mock.AnythingOfType("string"),
+			mock.MatchedBy(func(vars map[string]interface{}) bool {
+				input := vars["input"].(map[string]interface{})
+				val, hasOwner := input["ownerUserId"]
+				return hasOwner && val == "user-1"
+			}), mock.Anything,
+		).Return(`{"updateTransaction":{"transaction":{"id":"txn-1","ownedByUser":{"id":"user-1","displayName":"Jane","email":"jane@example.com"}},"errors":[]}}`, nil)
+
+		owner := "user-1"
+		tx, err := service.Update(context.Background(), "txn-1", &UpdateTransactionParams{OwnerUserID: &owner})
+		require.NoError(t, err)
+		require.NotNil(t, tx.OwnedByUser)
+		assert.Equal(t, "user-1", tx.OwnedByUser.ID)
+		assert.Equal(t, "Jane", tx.OwnedByUser.DisplayName)
+		mockTransport.AssertExpectations(t)
+	})
+
+	t.Run("Update sends explicit nil for Shared when OwnerUserID points to empty string", func(t *testing.T) {
+		mockTransport := new(MockTransport)
+		client := &Client{
+			transport:   mockTransport,
+			queryLoader: graphql.NewQueryLoader(),
+			options:     &ClientOptions{},
+			baseURL:     "https://api.test.com",
+		}
+		service := newTransactionService(client)
+
+		mockTransport.On("Execute", mock.Anything, mock.AnythingOfType("string"),
+			mock.MatchedBy(func(vars map[string]interface{}) bool {
+				input := vars["input"].(map[string]interface{})
+				val, hasOwner := input["ownerUserId"]
+				return hasOwner && val == nil
+			}), mock.Anything,
+		).Return(`{"updateTransaction":{"transaction":{"id":"txn-1","ownedByUser":null},"errors":[]}}`, nil)
+
+		shared := ""
+		tx, err := service.Update(context.Background(), "txn-1", &UpdateTransactionParams{OwnerUserID: &shared})
+		require.NoError(t, err)
+		assert.Nil(t, tx.OwnedByUser)
+		mockTransport.AssertExpectations(t)
+	})
+
+	t.Run("Create includes ownerUserId when set", func(t *testing.T) {
+		mockTransport := new(MockTransport)
+		client := &Client{
+			transport:   mockTransport,
+			queryLoader: graphql.NewQueryLoader(),
+			options:     &ClientOptions{},
+			baseURL:     "https://api.test.com",
+		}
+		service := newTransactionService(client)
+
+		mockTransport.On("Execute", mock.Anything, mock.AnythingOfType("string"),
+			mock.MatchedBy(func(vars map[string]interface{}) bool {
+				input := vars["input"].(map[string]interface{})
+				val, hasOwner := input["ownerUserId"]
+				return hasOwner && val == "user-2"
+			}), mock.Anything,
+		).Return(`{"createTransaction":{"transaction":{"id":"txn-new"},"errors":[]}}`, nil)
+
+		owner := "user-2"
+		tx, err := service.Create(context.Background(), &CreateTransactionParams{
+			Date:        Date{Time: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)},
+			AccountID:   "acct-1",
+			Amount:      -10.00,
+			CategoryID:  "cat-1",
+			OwnerUserID: &owner,
+		})
+		require.NoError(t, err)
+		assert.Equal(t, "txn-new", tx.ID)
+		mockTransport.AssertExpectations(t)
+	})
+}
