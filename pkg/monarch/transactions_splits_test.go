@@ -403,3 +403,81 @@ func TestTransactionService_UpdateSplits_Success_EmptyErrorArray(t *testing.T) {
 	
 	mockTransport.AssertExpectations(t)
 }
+
+func TestTransactionService_SplitsOwnerSupport(t *testing.T) {
+	t.Run("UpdateSplits sends ownerUserId for user ID, nil for Shared, and omits when unset", func(t *testing.T) {
+		mockTransport := new(MockTransport)
+		client := &Client{
+			transport:   mockTransport,
+			queryLoader: graphql.NewQueryLoader(),
+			options:     &ClientOptions{},
+			baseURL:     "https://api.test.com",
+		}
+		client.initServices()
+
+		userID := "user-1"
+		shared := ""
+		mockTransport.On("Execute", mock.Anything, mock.AnythingOfType("string"),
+			mock.MatchedBy(func(vars map[string]interface{}) bool {
+				input := vars["input"].(map[string]interface{})
+				splitData := input["splitData"].([]map[string]interface{})
+				if len(splitData) != 3 {
+					return false
+				}
+				v0, ok0 := splitData[0]["ownerUserId"]
+				v1, ok1 := splitData[1]["ownerUserId"]
+				_, ok2 := splitData[2]["ownerUserId"]
+				return ok0 && v0 == "user-1" && ok1 && v1 == nil && !ok2
+			}), mock.Anything,
+		).Return(`{"updateTransactionSplit":{"transaction":{"id":"txn-1","hasSplitTransactions":true,"splitTransactions":[]},"errors":[]}}`, nil)
+
+		splits := []*TransactionSplit{
+			{Amount: -10.00, CategoryID: "cat-1", OwnerUserID: &userID},
+			{Amount: -5.00, CategoryID: "cat-2", OwnerUserID: &shared},
+			{Amount: -2.00, CategoryID: "cat-3"},
+		}
+		err := client.Transactions.UpdateSplits(context.Background(), "txn-1", splits)
+		assert.NoError(t, err)
+		mockTransport.AssertExpectations(t)
+	})
+
+	t.Run("GetSplits unmarshals ownedByUser on split children", func(t *testing.T) {
+		mockTransport := new(MockTransport)
+		client := &Client{
+			transport:   mockTransport,
+			queryLoader: graphql.NewQueryLoader(),
+			options:     &ClientOptions{},
+			baseURL:     "https://api.test.com",
+		}
+		client.initServices()
+
+		mockTransport.On("Execute", mock.Anything, mock.AnythingOfType("string"), mock.Anything, mock.Anything).
+			Return(`{
+				"getTransaction": {
+					"id": "txn-1",
+					"splitTransactions": [
+						{
+							"id": "child-1",
+							"amount": -10.00,
+							"ownedByUser": {"id": "user-2", "displayName": "Jane", "email": "jane@example.com"}
+						},
+						{
+							"id": "child-2",
+							"amount": -5.00,
+							"ownedByUser": null
+						}
+					]
+				}
+			}`, nil)
+
+		splits, err := client.Transactions.GetSplits(context.Background(), "txn-1")
+		assert.NoError(t, err)
+		if assert.Len(t, splits, 2) {
+			if assert.NotNil(t, splits[0].OwnedByUser) {
+				assert.Equal(t, "user-2", splits[0].OwnedByUser.ID)
+			}
+			assert.Nil(t, splits[1].OwnedByUser)
+		}
+		mockTransport.AssertExpectations(t)
+	})
+}

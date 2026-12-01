@@ -91,6 +91,9 @@ func (s *transactionService) Create(ctx context.Context, params *CreateTransacti
 	if params.ShouldUpdateBalance != nil {
 		input["shouldUpdateBalance"] = *params.ShouldUpdateBalance
 	}
+	if params.OwnerUserID != nil {
+		input["ownerUserId"] = ownerUserIDInput(*params.OwnerUserID)
+	}
 
 	variables := map[string]interface{}{
 		"input": input,
@@ -177,6 +180,9 @@ func (s *transactionService) Update(ctx context.Context, transactionID string, p
 	}
 	if params.NeedsReview != nil {
 		input["needsReview"] = *params.NeedsReview
+	}
+	if params.OwnerUserID != nil {
+		input["ownerUserId"] = ownerUserIDInput(*params.OwnerUserID)
 	}
 
 	variables := map[string]interface{}{
@@ -317,6 +323,9 @@ func (s *transactionService) UpdateSplits(ctx context.Context, transactionID str
 		if split.Merchant != nil && split.Merchant.Name != "" {
 			splitData[i]["merchantName"] = split.Merchant.Name
 		}
+		if split.OwnerUserID != nil {
+			splitData[i]["ownerUserId"] = ownerUserIDInput(*split.OwnerUserID)
+		}
 	}
 
 	variables := map[string]interface{}{
@@ -414,6 +423,13 @@ func (s *transactionService) UpdateSplits(ctx context.Context, transactionID str
 // Categories returns the category sub-service
 func (s *transactionService) Categories() TransactionCategoryService {
 	return s.categories
+}
+
+func ownerUserIDInput(ownerUserID string) interface{} {
+	if ownerUserID == "" {
+		return nil
+	}
+	return ownerUserID
 }
 
 // transactionQueryBuilder implements TransactionQueryBuilder

@@ -32,6 +32,12 @@ query GetTransactionsList($offset: Int, $limit: Int, $filters: TransactionFilter
         color
         order
       }
+      ownedByUser {
+        id
+        name
+        displayName
+        email
+      }
     }
   }
 }

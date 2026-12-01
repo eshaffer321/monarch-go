@@ -1,0 +1,12 @@
+query GetHousehold {
+  myHousehold {
+    id
+    name
+    users {
+      id
+      name
+      displayName
+      email
+    }
+  }
+}

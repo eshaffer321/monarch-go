@@ -233,6 +233,12 @@ type SubscriptionService interface {
 	GetDetails(ctx context.Context) (*SubscriptionDetails, error)
 }
 
+// HouseholdService handles household and member operations.
+type HouseholdService interface {
+	// Get retrieves the current user's household and its members.
+	Get(ctx context.Context) (*Household, error)
+}
+
 // RefreshJob represents an async refresh operation
 type RefreshJob interface {
 	// ID returns the job ID

@@ -15,6 +15,12 @@ mutation UpdateTransaction($input: UpdateTransactionMutationInput!) {
       notes
       hideFromReports
       needsReview
+      ownedByUser {
+        id
+        name
+        displayName
+        email
+      }
     }
     errors {
       message

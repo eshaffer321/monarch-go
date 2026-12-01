@@ -35,6 +35,22 @@ type Account struct {
 	Subtype                         *AccountSubtypeInfo `json:"subtype"`
 	Credential                      *Credential         `json:"credential"`
 	Institution                     *Institution        `json:"institution"`
+	OwnedByUser                     *HouseholdUser      `json:"ownedByUser,omitempty"`
+}
+
+// HouseholdUser represents a member of a Monarch household.
+type HouseholdUser struct {
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	DisplayName string `json:"displayName"`
+	Email       string `json:"email"`
+}
+
+// Household represents the user's Monarch household and its members.
+type Household struct {
+	ID    string           `json:"id"`
+	Name  string           `json:"name"`
+	Users []*HouseholdUser `json:"users"`
 }
 
 // AccountTypeInfo represents account type information
@@ -109,6 +125,7 @@ type Transaction struct {
 	Account            *Account             `json:"account"`
 	Category           *TransactionCategory `json:"category"`
 	Tags               []*Tag               `json:"tags"`
+	OwnedByUser        *HouseholdUser       `json:"ownedByUser,omitempty"`
 }
 
 // TransactionDetails includes additional transaction information
@@ -123,12 +140,16 @@ type TransactionDetails struct {
 
 // TransactionSplit represents a split transaction
 type TransactionSplit struct {
-	ID         string               `json:"id"`
-	Amount     float64              `json:"amount"`
-	Merchant   *Merchant            `json:"merchant"`
-	Notes      string               `json:"notes"`
-	Category   *TransactionCategory `json:"category"`
-	CategoryID string               `json:"categoryId"`
+	ID          string               `json:"id"`
+	Amount      float64              `json:"amount"`
+	Merchant    *Merchant            `json:"merchant"`
+	Notes       string               `json:"notes"`
+	Category    *TransactionCategory `json:"category"`
+	CategoryID  string               `json:"categoryId"`
+	OwnedByUser *HouseholdUser       `json:"ownedByUser,omitempty"`
+	// OwnerUserID sets the owner when updating splits: nil leaves untouched,
+	// empty string sets Shared (JSON null), non-empty sets the household user ID.
+	OwnerUserID *string `json:"ownerUserId,omitempty"`
 }
 
 // TransactionCategory represents a transaction category
@@ -384,6 +405,9 @@ type CreateTransactionParams struct {
 	CategoryID          string    `json:"categoryId"`
 	Notes               string    `json:"notes"`
 	ShouldUpdateBalance *bool     `json:"shouldUpdateBalance,omitempty"`
+	// OwnerUserID sets the transaction owner: nil leaves default,
+	// empty string sets Shared (JSON null), non-empty sets the household user ID.
+	OwnerUserID *string `json:"ownerUserId,omitempty"`
 }
 
 // UpdateTransactionParams for updating transactions
@@ -396,6 +420,9 @@ type UpdateTransactionParams struct {
 	Notes           *string  `json:"notes,omitempty"`
 	HideFromReports *bool    `json:"hideFromReports,omitempty"`
 	NeedsReview     *bool    `json:"needsReview,omitempty"`
+	// OwnerUserID updates the transaction owner: nil leaves unchanged,
+	// empty string sets Shared (JSON null), non-empty sets the household user ID.
+	OwnerUserID *string `json:"ownerUserId,omitempty"`
 }
 
 // CreateCategoryParams for creating categories

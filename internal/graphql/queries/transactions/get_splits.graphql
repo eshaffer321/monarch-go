@@ -26,6 +26,13 @@ query TransactionSplitQuery($id: UUID!) {
       }
       amount
       notes
+      ownedByUser {
+        id
+        name
+        displayName
+        email
+        __typename
+      }
       __typename
     }
     __typename
