@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.4.0] - 2026-12-16
+
 ### Added
 - Added `BusinessEntity` type and top-level `Client.BusinessEntities` (`BusinessEntityService`) with `List(ctx)` (`Common_GetBusinessEntitiesSummary`) and `Get(ctx, id)` (`GetBusinessEntity`).
 - Populated `Account.BusinessEntity` (summary fields: `ID`, `Name`, `LogoURL`, `Color`) on `Accounts.List` / `Accounts.Get`; `nil` indicates a personal/household account.
@@ -185,7 +187,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 All development work leading up to the v1.0.0 release.
 
-[Unreleased]: https://github.com/eshaffer321/monarch-go/compare/v2.2.0...HEAD
+[Unreleased]: https://github.com/eshaffer321/monarch-go/compare/v2.4.0...HEAD
+[2.4.0]: https://github.com/eshaffer321/monarch-go/compare/v2.3.0...v2.4.0
+[2.3.0]: https://github.com/eshaffer321/monarch-go/compare/v2.2.0...v2.3.0
 [2.2.0]: https://github.com/eshaffer321/monarch-go/compare/v2.1.0...v2.2.0
 [2.1.0]: https://github.com/eshaffer321/monarch-go/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/eshaffer321/monarch-go/compare/v1.1.0...v2.0.0
