@@ -582,3 +582,65 @@ func TestAccountService_Get_WithBusinessEntity(t *testing.T) {
 
 	mockTransport.AssertExpectations(t)
 }
+
+func TestAccount_UnmarshalJSON_DeactivatedAtFormats(t *testing.T) {
+	tests := []struct {
+		name     string
+		payload  string
+		wantTime *time.Time
+		wantErr  bool
+	}{
+		{
+			name:     "date-only string",
+			payload:  `{"id":"acc-1","displayName":"Closed Card","deactivatedAt":"2026-12-09"}`,
+			wantTime: ptrTime(time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC)),
+		},
+		{
+			name:     "RFC3339 timestamp",
+			payload:  `{"id":"acc-2","displayName":"Closed Card 2","deactivatedAt":"2026-12-09T14:30:00Z"}`,
+			wantTime: ptrTime(time.Date(2026, 12, 9, 14, 30, 0, 0, time.UTC)),
+		},
+		{
+			name:     "null value",
+			payload:  `{"id":"acc-3","displayName":"Active Card","deactivatedAt":null}`,
+			wantTime: nil,
+		},
+		{
+			name:     "empty string",
+			payload:  `{"id":"acc-4","displayName":"Active Card 2","deactivatedAt":""}`,
+			wantTime: nil,
+		},
+		{
+			name:     "omitted field",
+			payload:  `{"id":"acc-5","displayName":"Active Card 3"}`,
+			wantTime: nil,
+		},
+		{
+			name:    "invalid date",
+			payload: `{"id":"acc-6","displayName":"Bad Date","deactivatedAt":"not-a-date"}`,
+			wantErr: true,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			var acc Account
+			err := json.Unmarshal([]byte(tc.payload), &acc)
+			if tc.wantErr {
+				require.Error(t, err)
+				return
+			}
+			require.NoError(t, err)
+			if tc.wantTime == nil {
+				assert.Nil(t, acc.DeactivatedAt)
+			} else {
+				require.NotNil(t, acc.DeactivatedAt)
+				assert.Equal(t, tc.wantTime.UTC(), acc.DeactivatedAt.UTC())
+			}
+		})
+	}
+}
+
+func ptrTime(t time.Time) *time.Time {
+	return &t
+}

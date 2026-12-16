@@ -1,6 +1,7 @@
 package monarch
 
 import (
+	"encoding/json"
 	"time"
 )
 
@@ -41,6 +42,29 @@ type Account struct {
 	// summary fields (ID, Name, LogoURL, Color) are populated; use
 	// BusinessEntities.Get for full entity metadata.
 	BusinessEntity *BusinessEntity `json:"businessEntity,omitempty"`
+}
+
+// UnmarshalJSON implements json.Unmarshaler for Account so DeactivatedAt accepts
+// both date-only strings ("2026-12-09") and full RFC3339 timestamps while keeping
+// the exported DeactivatedAt field typed as *time.Time.
+func (a *Account) UnmarshalJSON(data []byte) error {
+	type accountAlias Account
+	aux := struct {
+		*accountAlias
+		DeactivatedAt *Date `json:"deactivatedAt,omitempty"`
+	}{
+		accountAlias: (*accountAlias)(a),
+	}
+	if err := json.Unmarshal(data, &aux); err != nil {
+		return err
+	}
+	if aux.DeactivatedAt != nil && !aux.DeactivatedAt.IsZero() {
+		t := aux.DeactivatedAt.Time
+		a.DeactivatedAt = &t
+	} else {
+		a.DeactivatedAt = nil
+	}
+	return nil
 }
 
 // BusinessEntity represents a distinct financial entity (e.g., LLC, side business, trust)
