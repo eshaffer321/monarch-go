@@ -3,6 +3,7 @@ package monarch
 import (
 	"context"
 	"encoding/json"
+	"strings"
 	"testing"
 	"time"
 
@@ -476,4 +477,170 @@ func TestAccountService_GetBalances(t *testing.T) {
 	assert.Equal(t, 1000.00, balances[0].Balance)
 
 	mockTransport.AssertExpectations(t)
+}
+
+func TestAccountService_List_WithBusinessEntity(t *testing.T) {
+	mockTransport := new(MockTransport)
+	client := &Client{
+		transport:   mockTransport,
+		queryLoader: graphql.NewQueryLoader(),
+		options:     &ClientOptions{},
+		baseURL:     "https://api.test.com",
+	}
+	client.initServices()
+
+	mockResponse := `{
+		"accounts": [
+			{
+				"id": "acc-biz",
+				"displayName": "Business Checking",
+				"currentBalance": 12500.00,
+				"businessEntity": {
+					"id": "12354",
+					"name": "sum buziness",
+					"logoUrl": null,
+					"color": "#000000"
+				}
+			},
+			{
+				"id": "acc-household-null",
+				"displayName": "Personal Checking",
+				"currentBalance": 3200.00,
+				"businessEntity": null
+			},
+			{
+				"id": "acc-household-omitted",
+				"displayName": "Personal Savings",
+				"currentBalance": 8400.00
+			}
+		]
+	}`
+
+	mockTransport.On(
+		"Execute",
+		mock.Anything,
+		mock.MatchedBy(func(q string) bool {
+			return strings.Contains(q, "businessEntity") &&
+				strings.Contains(q, "logoUrl")
+		}),
+		mock.Anything,
+		mock.Anything,
+	).Return(mockResponse, nil)
+
+	accounts, err := client.Accounts.List(context.Background())
+	require.NoError(t, err)
+	require.Len(t, accounts, 3)
+
+	require.NotNil(t, accounts[0].BusinessEntity)
+	assert.Equal(t, "12354", accounts[0].BusinessEntity.ID)
+	assert.Equal(t, "sum buziness", accounts[0].BusinessEntity.Name)
+	assert.Equal(t, "", accounts[0].BusinessEntity.LogoURL)
+	assert.Equal(t, "#000000", accounts[0].BusinessEntity.Color)
+
+	assert.Nil(t, accounts[1].BusinessEntity)
+	assert.Nil(t, accounts[2].BusinessEntity)
+
+	mockTransport.AssertExpectations(t)
+}
+
+func TestAccountService_Get_WithBusinessEntity(t *testing.T) {
+	mockTransport := new(MockTransport)
+	client := &Client{
+		transport:   mockTransport,
+		queryLoader: graphql.NewQueryLoader(),
+		options:     &ClientOptions{},
+		baseURL:     "https://api.test.com",
+	}
+	client.initServices()
+
+	mockResponse := `{
+		"accounts": [
+			{
+				"id": "acc-biz",
+				"displayName": "Business Checking",
+				"businessEntity": {
+					"id": "654789",
+					"name": "other business",
+					"logoUrl": "https://cdn.monarch.com/logos/other.png",
+					"color": "#ffffff"
+				}
+			}
+		]
+	}`
+
+	mockTransport.On("Execute", mock.Anything, mock.AnythingOfType("string"), mock.Anything, mock.Anything).
+		Return(mockResponse, nil)
+
+	account, err := client.Accounts.Get(context.Background(), "acc-biz")
+	require.NoError(t, err)
+	require.NotNil(t, account)
+	require.NotNil(t, account.BusinessEntity)
+	assert.Equal(t, "654789", account.BusinessEntity.ID)
+	assert.Equal(t, "other business", account.BusinessEntity.Name)
+	assert.Equal(t, "https://cdn.monarch.com/logos/other.png", account.BusinessEntity.LogoURL)
+	assert.Equal(t, "#ffffff", account.BusinessEntity.Color)
+
+	mockTransport.AssertExpectations(t)
+}
+
+func TestAccount_UnmarshalJSON_DeactivatedAtFormats(t *testing.T) {
+	tests := []struct {
+		name     string
+		payload  string
+		wantTime *time.Time
+		wantErr  bool
+	}{
+		{
+			name:     "date-only string",
+			payload:  `{"id":"acc-1","displayName":"Closed Card","deactivatedAt":"2026-12-09"}`,
+			wantTime: ptrTime(time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC)),
+		},
+		{
+			name:     "RFC3339 timestamp",
+			payload:  `{"id":"acc-2","displayName":"Closed Card 2","deactivatedAt":"2026-12-09T14:30:00Z"}`,
+			wantTime: ptrTime(time.Date(2026, 12, 9, 14, 30, 0, 0, time.UTC)),
+		},
+		{
+			name:     "null value",
+			payload:  `{"id":"acc-3","displayName":"Active Card","deactivatedAt":null}`,
+			wantTime: nil,
+		},
+		{
+			name:     "empty string",
+			payload:  `{"id":"acc-4","displayName":"Active Card 2","deactivatedAt":""}`,
+			wantTime: nil,
+		},
+		{
+			name:     "omitted field",
+			payload:  `{"id":"acc-5","displayName":"Active Card 3"}`,
+			wantTime: nil,
+		},
+		{
+			name:    "invalid date",
+			payload: `{"id":"acc-6","displayName":"Bad Date","deactivatedAt":"not-a-date"}`,
+			wantErr: true,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			var acc Account
+			err := json.Unmarshal([]byte(tc.payload), &acc)
+			if tc.wantErr {
+				require.Error(t, err)
+				return
+			}
+			require.NoError(t, err)
+			if tc.wantTime == nil {
+				assert.Nil(t, acc.DeactivatedAt)
+			} else {
+				require.NotNil(t, acc.DeactivatedAt)
+				assert.Equal(t, tc.wantTime.UTC(), acc.DeactivatedAt.UTC())
+			}
+		})
+	}
+}
+
+func ptrTime(t time.Time) *time.Time {
+	return &t
 }

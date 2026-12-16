@@ -1,0 +1,8 @@
+query Common_GetBusinessEntitiesSummary {
+  businessEntities {
+    id
+    name
+    logoUrl
+    color
+  }
+}

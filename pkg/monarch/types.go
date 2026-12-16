@@ -1,6 +1,7 @@
 package monarch
 
 import (
+	"encoding/json"
 	"time"
 )
 
@@ -36,6 +37,58 @@ type Account struct {
 	Credential                      *Credential         `json:"credential"`
 	Institution                     *Institution        `json:"institution"`
 	OwnedByUser                     *HouseholdUser      `json:"ownedByUser,omitempty"`
+	// BusinessEntity is the business entity this account belongs to, or nil for
+	// personal/household accounts. When returned from Accounts.List/Get, only
+	// summary fields (ID, Name, LogoURL, Color) are populated; use
+	// BusinessEntities.Get for full entity metadata.
+	BusinessEntity *BusinessEntity `json:"businessEntity,omitempty"`
+}
+
+// UnmarshalJSON implements json.Unmarshaler for Account so DeactivatedAt accepts
+// both date-only strings ("2026-12-09") and full RFC3339 timestamps while keeping
+// the exported DeactivatedAt field typed as *time.Time.
+func (a *Account) UnmarshalJSON(data []byte) error {
+	type accountAlias Account
+	aux := struct {
+		*accountAlias
+		DeactivatedAt *Date `json:"deactivatedAt,omitempty"`
+	}{
+		accountAlias: (*accountAlias)(a),
+	}
+	if err := json.Unmarshal(data, &aux); err != nil {
+		return err
+	}
+	if aux.DeactivatedAt != nil && !aux.DeactivatedAt.IsZero() {
+		t := aux.DeactivatedAt.Time
+		a.DeactivatedAt = &t
+	} else {
+		a.DeactivatedAt = nil
+	}
+	return nil
+}
+
+// BusinessEntity represents a distinct financial entity (e.g., LLC, side business, trust)
+// configured within a Monarch household. A nil BusinessEntity on an Account indicates a
+// personal/household account.
+//
+// Summary queries (BusinessEntities.List, Accounts.List) populate ID, Name, LogoURL,
+// and Color. Detail queries (BusinessEntities.Get) additionally populate Description,
+// Notes, Structure, AccountsCount, TransactionsCount, CreatedAt, and UpdatedAt.
+type BusinessEntity struct {
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	LogoURL     string `json:"logoUrl,omitempty"`
+	Color       string `json:"color,omitempty"`
+	Description string `json:"description,omitempty"`
+	Notes       string `json:"notes,omitempty"`
+	// Structure is the legal structure enum value (e.g., "llc", "s_corp", "c_corp",
+	// "sole_proprietorship", "partnership", "llp", "lp", "nonprofit", "trust",
+	// "estate", "other"). Typed as string for forward-compatibility.
+	Structure         string     `json:"structure,omitempty"`
+	AccountsCount     int        `json:"accountsCount"`
+	TransactionsCount int        `json:"transactionsCount"`
+	CreatedAt         *time.Time `json:"createdAt,omitempty"`
+	UpdatedAt         *time.Time `json:"updatedAt,omitempty"`
 }
 
 // HouseholdUser represents a member of a Monarch household.

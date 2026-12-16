@@ -239,6 +239,15 @@ type HouseholdService interface {
 	Get(ctx context.Context) (*Household, error)
 }
 
+// BusinessEntityService handles business entity operations.
+type BusinessEntityService interface {
+	// List retrieves summary information for all business entities in the current household.
+	List(ctx context.Context) ([]*BusinessEntity, error)
+
+	// Get retrieves full details for a single business entity by ID.
+	Get(ctx context.Context, id string) (*BusinessEntity, error)
+}
+
 // RefreshJob represents an async refresh operation
 type RefreshJob interface {
 	// ID returns the job ID

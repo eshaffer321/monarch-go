@@ -35,8 +35,9 @@ type Client struct {
 	Institutions InstitutionService
 	Admin        AdminService
 	Auth         AuthService
-	Subscription SubscriptionService
-	Household    HouseholdService
+	Subscription     SubscriptionService
+	Household        HouseholdService
+	BusinessEntities BusinessEntityService
 
 	// Internal fields
 	baseURL     string
@@ -229,6 +230,7 @@ func (c *Client) initServices() {
 	c.Institutions = &institutionService{client: c}
 	c.Subscription = &subscriptionService{client: c}
 	c.Household = &householdService{client: c}
+	c.BusinessEntities = &businessEntityService{client: c}
 	c.Admin = &adminService{client: c}
 	c.Auth = newAuthService(c)
 }
