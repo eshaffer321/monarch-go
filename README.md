@@ -150,6 +150,23 @@ job, err := client.Accounts.Refresh(ctx, "account-id-1", "account-id-2")
 err = job.Wait(ctx, 30*time.Second)
 ```
 
+### Business Entities
+
+```go
+// List all business entities in the household
+entities, err := client.BusinessEntities.List(ctx)
+
+// Get full details for a single business entity
+entity, err := client.BusinessEntities.Get(ctx, "entity-id")
+
+// Check which business entity an account belongs to (nil for household/personal accounts)
+for _, account := range accounts {
+    if account.BusinessEntity != nil {
+        fmt.Printf("%s belongs to %s\n", account.DisplayName, account.BusinessEntity.Name)
+    }
+}
+```
+
 ### Transactions
 
 ```go

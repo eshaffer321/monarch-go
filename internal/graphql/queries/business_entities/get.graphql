@@ -1,0 +1,15 @@
+query GetBusinessEntity($id: ID!) {
+  businessEntity(id: $id) {
+    id
+    name
+    logoUrl
+    color
+    description
+    notes
+    structure
+    accountsCount
+    transactionsCount
+    createdAt
+    updatedAt
+  }
+}

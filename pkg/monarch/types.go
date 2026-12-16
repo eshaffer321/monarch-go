@@ -36,6 +36,35 @@ type Account struct {
 	Credential                      *Credential         `json:"credential"`
 	Institution                     *Institution        `json:"institution"`
 	OwnedByUser                     *HouseholdUser      `json:"ownedByUser,omitempty"`
+	// BusinessEntity is the business entity this account belongs to, or nil for
+	// personal/household accounts. When returned from Accounts.List/Get, only
+	// summary fields (ID, Name, LogoURL, Color) are populated; use
+	// BusinessEntities.Get for full entity metadata.
+	BusinessEntity *BusinessEntity `json:"businessEntity,omitempty"`
+}
+
+// BusinessEntity represents a distinct financial entity (e.g., LLC, side business, trust)
+// configured within a Monarch household. A nil BusinessEntity on an Account indicates a
+// personal/household account.
+//
+// Summary queries (BusinessEntities.List, Accounts.List) populate ID, Name, LogoURL,
+// and Color. Detail queries (BusinessEntities.Get) additionally populate Description,
+// Notes, Structure, AccountsCount, TransactionsCount, CreatedAt, and UpdatedAt.
+type BusinessEntity struct {
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	LogoURL     string `json:"logoUrl,omitempty"`
+	Color       string `json:"color,omitempty"`
+	Description string `json:"description,omitempty"`
+	Notes       string `json:"notes,omitempty"`
+	// Structure is the legal structure enum value (e.g., "llc", "s_corp", "c_corp",
+	// "sole_proprietorship", "partnership", "llp", "lp", "nonprofit", "trust",
+	// "estate", "other"). Typed as string for forward-compatibility.
+	Structure         string     `json:"structure,omitempty"`
+	AccountsCount     int        `json:"accountsCount"`
+	TransactionsCount int        `json:"transactionsCount"`
+	CreatedAt         *time.Time `json:"createdAt,omitempty"`
+	UpdatedAt         *time.Time `json:"updatedAt,omitempty"`
 }
 
 // HouseholdUser represents a member of a Monarch household.

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Added `BusinessEntity` type and top-level `Client.BusinessEntities` (`BusinessEntityService`) with `List(ctx)` (`Common_GetBusinessEntitiesSummary`) and `Get(ctx, id)` (`GetBusinessEntity`).
+- Populated `Account.BusinessEntity` (summary fields: `ID`, `Name`, `LogoURL`, `Color`) on `Accounts.List` / `Accounts.Get`; `nil` indicates a personal/household account.
+
 ## [2.2.0] - 2026-10-07
 
 ### Added
