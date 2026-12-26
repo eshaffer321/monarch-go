@@ -167,7 +167,7 @@ type Transaction struct {
 	PlaidName          string               `json:"plaidName"`
 	Merchant           *Merchant            `json:"merchant"`
 	Notes              string               `json:"notes"`
-	HasSplits          bool                 `json:"hasSplits"`
+	HasSplits          bool                 `json:"hasSplitTransactions"`
 	IsSplitTransaction bool                 `json:"isSplitTransaction"`
 	IsRecurring        bool                 `json:"isRecurring"`
 	NeedsReview        bool                 `json:"needsReview"`
@@ -187,7 +187,7 @@ type TransactionDetails struct {
 	OriginalMerchant    string               `json:"originalMerchant"`
 	OriginalCategoryID  string               `json:"originalCategoryId"`
 	OriginalCategory    *TransactionCategory `json:"originalCategory"`
-	Splits              []*TransactionSplit  `json:"splits"`
+	Splits              []*TransactionSplit  `json:"splitTransactions"`
 	SimilarTransactions []*Transaction       `json:"similarTransactions"`
 }
 

@@ -3,6 +3,7 @@ package monarch
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -225,8 +226,9 @@ func TestTransactionService_Get(t *testing.T) {
 				"name": "Shopping"
 			},
 			"notes": "Test purchase",
-			"isSplitTransaction": true,
-			"splits": [
+			"hasSplitTransactions": true,
+			"isSplitTransaction": false,
+			"splitTransactions": [
 				{
 					"id": "split-1",
 					"amount": -50.00,
@@ -251,7 +253,9 @@ func TestTransactionService_Get(t *testing.T) {
 
 	mockTransport.On("Execute",
 		mock.Anything,
-		mock.AnythingOfType("string"),
+		mock.MatchedBy(func(q string) bool {
+			return strings.Contains(q, "hasSplitTransactions") && strings.Contains(q, "splitTransactions")
+		}),
 		mock.MatchedBy(func(v map[string]interface{}) bool {
 			return v["id"] == "txn-123"
 		}),
@@ -267,11 +271,126 @@ func TestTransactionService_Get(t *testing.T) {
 	assert.Equal(t, "txn-123", details.ID)
 	assert.Equal(t, -75.50, details.Amount)
 	assert.Equal(t, "Test Store", details.Merchant.Name)
-	assert.True(t, details.IsSplitTransaction)
-	assert.Len(t, details.Splits, 2)
+	assert.True(t, details.HasSplits)
+	assert.False(t, details.IsSplitTransaction)
+	require.Len(t, details.Splits, 2)
 	assert.Equal(t, -50.00, details.Splits[0].Amount)
 
 	mockTransport.AssertExpectations(t)
+}
+
+func TestTransactionService_GetAndQuery_SplitFields(t *testing.T) {
+	newTestService := func() (*transactionService, *MockTransport) {
+		mockTransport := new(MockTransport)
+		client := &Client{
+			transport:   mockTransport,
+			queryLoader: graphql.NewQueryLoader(),
+			options:     &ClientOptions{},
+			baseURL:     "https://api.test.com",
+		}
+		return newTransactionService(client), mockTransport
+	}
+
+	t.Run("Query selects and decodes hasSplitTransactions separately from isSplitTransaction", func(t *testing.T) {
+		service, mockTransport := newTestService()
+		mockResponse := `{
+			"allTransactions": {
+				"totalCount": 2,
+				"results": [
+					{
+						"id": "parent-1",
+						"amount": -75.00,
+						"hasSplitTransactions": true,
+						"isSplitTransaction": false
+					},
+					{
+						"id": "child-1",
+						"amount": -40.00,
+						"hasSplitTransactions": false,
+						"isSplitTransaction": true
+					}
+				]
+			}
+		}`
+
+		mockTransport.On("Execute",
+			mock.Anything,
+			mock.MatchedBy(func(q string) bool {
+				return strings.Contains(q, "hasSplitTransactions")
+			}),
+			mock.Anything,
+			mock.Anything,
+		).Return(mockResponse, nil).Once()
+
+		res, err := service.Query().Execute(context.Background())
+		require.NoError(t, err)
+		require.Len(t, res.Transactions, 2)
+		assert.True(t, res.Transactions[0].HasSplits)
+		assert.False(t, res.Transactions[0].IsSplitTransaction)
+		assert.False(t, res.Transactions[1].HasSplits)
+		assert.True(t, res.Transactions[1].IsSplitTransaction)
+		mockTransport.AssertExpectations(t)
+	})
+
+	t.Run("Get handles false hasSplitTransactions and null splitTransactions", func(t *testing.T) {
+		service, mockTransport := newTestService()
+		mockResponse := `{
+			"getTransaction": {
+				"id": "txn-plain",
+				"amount": -12.34,
+				"hasSplitTransactions": false,
+				"isSplitTransaction": false,
+				"splitTransactions": null
+			}
+		}`
+
+		mockTransport.On("Execute",
+			mock.Anything,
+			mock.MatchedBy(func(q string) bool {
+				return strings.Contains(q, "hasSplitTransactions") && strings.Contains(q, "splitTransactions")
+			}),
+			mock.MatchedBy(func(v map[string]interface{}) bool {
+				return v["id"] == "txn-plain"
+			}),
+			mock.Anything,
+		).Return(mockResponse, nil).Once()
+
+		details, err := service.Get(context.Background(), "txn-plain")
+		require.NoError(t, err)
+		assert.False(t, details.HasSplits)
+		assert.Empty(t, details.Splits)
+		mockTransport.AssertExpectations(t)
+	})
+
+	t.Run("Get handles true hasSplitTransactions with empty splitTransactions slice", func(t *testing.T) {
+		service, mockTransport := newTestService()
+		mockResponse := `{
+			"getTransaction": {
+				"id": "txn-empty-splits",
+				"amount": -25.00,
+				"hasSplitTransactions": true,
+				"isSplitTransaction": false,
+				"splitTransactions": []
+			}
+		}`
+
+		mockTransport.On("Execute",
+			mock.Anything,
+			mock.MatchedBy(func(q string) bool {
+				return strings.Contains(q, "hasSplitTransactions") && strings.Contains(q, "splitTransactions")
+			}),
+			mock.MatchedBy(func(v map[string]interface{}) bool {
+				return v["id"] == "txn-empty-splits"
+			}),
+			mock.Anything,
+		).Return(mockResponse, nil).Once()
+
+		details, err := service.Get(context.Background(), "txn-empty-splits")
+		require.NoError(t, err)
+		assert.True(t, details.HasSplits)
+		assert.Empty(t, details.Splits)
+		mockTransport.AssertExpectations(t)
+	})
 }
 
 func TestTransactionService_Create(t *testing.T) {
