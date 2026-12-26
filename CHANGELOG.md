@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.4.1] - 2026-12-26
+
 ### Fixed
 - Mapped `Transaction.HasSplits` to `json:"hasSplitTransactions"` and `TransactionDetails.Splits` to `json:"splitTransactions"` to match Monarch's GraphQL responses, and selected `hasSplitTransactions` in `Transactions.Query` (`list.graphql`). Previously both fields were silently dropped on live `Get()` and `Query()` responses.
 
