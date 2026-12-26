@@ -11,6 +11,7 @@ query GetTransactionsList($offset: Int, $limit: Int, $filters: TransactionFilter
       notes
       isRecurring
       needsReview
+      hasSplitTransactions
       isSplitTransaction
       createdAt
       updatedAt
